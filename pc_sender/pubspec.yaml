@@ -1,7 +1,7 @@
 name: pc_sender
 description: "Windows sender module for the audio-reciver project. Captures PC output audio via WASAPI loopback and streams it to a phone over UDP."
 publish_to: 'none'
-version: 0.1.0
+version: 0.2.0
 
 environment:
   sdk: ^3.5.4

@@ -61,7 +61,9 @@ Both devices must be on the same Wi-Fi network.
 - **Capture.** The Windows app uses **WASAPI loopback** on the default
   render endpoint to tap the system audio mix at 48 kHz, converts
   float32/int16 samples to 16-bit LE PCM, and packs them into 256-frame
-  (1024-byte) payloads with a 12-byte header.
+  (1024-byte) payloads with a 12-byte header. Closing the window minimizes
+  the sender to the system tray and keeps streaming; right-click the tray
+  icon for **Quit**.
 - **Transport.** Raw UDP to the phone's IP. No ACKs, no retries — losses
   show up as a tick in the sender stats and the receiver just plays
   whatever arrives. ~187 packets/sec, ~1.6 Mbit/s.

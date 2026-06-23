@@ -277,8 +277,11 @@ class _SenderHomeState extends State<SenderHome> {
                 const Text(
                   'Launch the Android app on your phone, note its IP, and '
                   'enter it above. Both devices must be on the same Wi-Fi. '
-                  'Windows Firewall may prompt you — allow access on '
-                  'private networks.',
+                  'Windows Firewall may prompt you: allow access on '
+                  'private networks.\n'
+                  'Closing this window keeps streaming in the background and '
+                  'tucks the app into the system tray. Right-click the tray '
+                  'icon and choose Quit to exit fully.',
                   style: TextStyle(color: Colors.white60, fontSize: 12),
                 ),
               ],

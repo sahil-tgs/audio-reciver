@@ -7,6 +7,8 @@
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
 #include <flutter/method_channel.h>
+#include <windows.h>
+#include <shellapi.h>
 
 #include <memory>
 
@@ -25,11 +27,27 @@ class FlutterWindow : public Win32Window {
                          LPARAM const lparam) noexcept override;
 
  private:
+  // System-tray support so closing the window keeps the app (and the
+  // WASAPI capture thread) running in the background, like Discord/WhatsApp.
+  void SetupTrayIcon();
+  void RemoveTrayIcon();
+  void MinimizeToTray();
+  void RestoreFromTray();
+  void ShowTrayMenu();
+  void OnTrayCallback(LPARAM lparam);
+
   flutter::DartProject project_;
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
   std::unique_ptr<AudioSender> audio_sender_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       method_channel_;
+
+  NOTIFYICONDATA tray_icon_{};
+  bool tray_icon_added_ = false;
+  bool tray_hint_shown_ = false;
+  // Set true only when the user really wants to exit (tray menu "Quit"),
+  // so WM_CLOSE knows to destroy the window instead of hiding it.
+  bool quitting_ = false;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

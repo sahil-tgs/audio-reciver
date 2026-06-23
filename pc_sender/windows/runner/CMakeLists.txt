@@ -31,6 +31,9 @@ target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
 # WASAPI loopback + Winsock UDP dependencies.
 target_link_libraries(${BINARY_NAME} PRIVATE "ole32.lib" "mmdevapi.lib" "avrt.lib" "ws2_32.lib")
 
+# System-tray icon (Shell_NotifyIcon) for close-to-tray / background streaming.
+target_link_libraries(${BINARY_NAME} PRIVATE "shell32.lib")
+
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 add_dependencies(${BINARY_NAME} flutter_assemble)
