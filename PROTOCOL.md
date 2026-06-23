@@ -50,10 +50,11 @@ MTU, so no IP fragmentation.
 - Tracks `seq` to estimate drop count; the count is exposed in the UI.
 - Writes `packet[12..len)` directly into a `MODE_STREAM` AudioTrack at
   48 kHz / stereo / 16-bit, low-latency performance mode when available.
-- Holds a ~60 ms jitter buffer (AudioTrack sizing) — empirically enough to
+- Holds a ~60 ms jitter buffer (AudioTrack sizing): empirically enough to
   ride out transient Wi-Fi hiccups without adding noticeable delay.
-- Keeps the screen on while running to prevent the OS from idling the Wi-Fi
-  radio.
+- Runs the receive loop in a `mediaPlayback` foreground service that holds a
+  Wi-Fi lock (`WIFI_MODE_FULL_LOW_LATENCY`) and a partial CPU wake lock, so
+  playback continues with the screen off or the app backgrounded.
 
 ## Expected latency
 
@@ -69,4 +70,3 @@ Fine for music; noticeable for video-sync and not suitable for games.
 - Authentication / encryption
 - More than one receiver simultaneously
 - iOS receiver
-- Background playback via a foreground service (Android app must stay in foreground)

@@ -41,15 +41,32 @@ class _ReceiverHomeState extends State<ReceiverHome> {
   List<String> _localIps = [];
   Map<String, dynamic> _stats = {};
   Timer? _statsTimer;
+  DateTime? _startedAt;
 
   @override
   void initState() {
     super.initState();
     _refreshIps();
+    _syncRunning();
+    _channel.invokeMethod('requestNotificationPermission').catchError((_) {});
     _statsTimer = Timer.periodic(
       const Duration(milliseconds: 500),
       (_) => _pollStats(),
     );
+  }
+
+  // Playback now lives in a foreground service, so it can already be running
+  // when the UI (re)opens after being backgrounded or swiped away. Reflect that.
+  Future<void> _syncRunning() async {
+    try {
+      final r = await _channel.invokeMethod<bool>('isRunning');
+      if (r == true && mounted) {
+        setState(() {
+          _running = true;
+          _startedAt = DateTime.now().subtract(const Duration(seconds: 10));
+        });
+      }
+    } catch (_) {}
   }
 
   @override
@@ -78,8 +95,30 @@ class _ReceiverHomeState extends State<ReceiverHome> {
   Future<void> _pollStats() async {
     try {
       final s = await _channel.invokeMethod<dynamic>('stats');
-      if (s is Map && mounted) {
-        setState(() => _stats = Map<String, dynamic>.from(s));
+      if (s is! Map || !mounted) return;
+      final stats = Map<String, dynamic>.from(s);
+      setState(() => _stats = stats);
+
+      // The service can stop itself (port-in-use error, or the OS killing it).
+      // If the UI thinks we're running but the service isn't, reconcile.
+      final svcRunning = stats['running'] == true;
+      if (_running && !svcRunning) {
+        final err = stats['error']?.toString();
+        final withinGrace = _startedAt != null &&
+            DateTime.now().difference(_startedAt!) <
+                const Duration(milliseconds: 2500);
+        if (err != null && err.isNotEmpty) {
+          setState(() {
+            _running = false;
+            _busy = '';
+          });
+          _snack('Stopped: $err');
+        } else if (!withinGrace) {
+          setState(() {
+            _running = false;
+            _busy = '';
+          });
+        }
       }
     } catch (_) {}
   }
@@ -105,6 +144,7 @@ class _ReceiverHomeState extends State<ReceiverHome> {
       }
       setState(() => _busy = 'Starting…');
       try {
+        _startedAt = DateTime.now();
         final ok = await _channel.invokeMethod<bool>('start', {'port': port});
         setState(() {
           _running = ok == true;
@@ -225,7 +265,10 @@ class _ReceiverHomeState extends State<ReceiverHome> {
               const Spacer(),
               const Text(
                 'On the Windows PC, enter this phone’s IP and port, then '
-                'press Start. Keep both devices on the same Wi-Fi.',
+                'press Start. Keep both devices on the same Wi-Fi.\n'
+                'Playback keeps running in the background; you can lock the '
+                'screen or switch apps. Tap Stop here or in the notification '
+                'to end it.',
                 style: TextStyle(color: Colors.white60, fontSize: 12),
               ),
             ],

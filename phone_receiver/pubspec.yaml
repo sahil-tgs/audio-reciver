@@ -1,7 +1,7 @@
 name: phone_receiver
 description: "Android receiver module for the audio-reciver project. Listens for PCM audio over UDP and plays it through the phone's audio output."
 publish_to: 'none'
-version: 0.1.0
+version: 0.2.0
 
 environment:
   sdk: ^3.5.4

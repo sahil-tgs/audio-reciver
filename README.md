@@ -69,6 +69,10 @@ Both devices must be on the same Wi-Fi network.
   the `ARCV` magic, and writes the PCM directly into a `MODE_STREAM`
   `AudioTrack` (low-latency performance mode when the OS supports it).
   A ~60 ms jitter buffer smooths Wi-Fi hiccups.
+- **Background.** The receiver runs inside a `mediaPlayback` foreground
+  service holding a Wi-Fi lock and a partial CPU wake lock, so playback
+  keeps going with the screen locked or the app swiped away. A persistent
+  notification (with a **Stop** action) shows while it's listening.
 
 Full wire-format spec: [PROTOCOL.md](PROTOCOL.md).
 
@@ -82,11 +86,9 @@ Full wire-format spec: [PROTOCOL.md](PROTOCOL.md).
 - **Latency ~100–200 ms.** Fine for music, noticeable on video, not for
   games.
 - **Default output device only.** Can't stream a specific app (e.g. route
-  Discord to phone but keep Spotify on speakers) — that would need a
+  Discord to phone but keep Spotify on speakers). That would need a
   virtual audio endpoint driver, which is out of scope for v1. See the
   "virtual audio device" discussion in the issues for context.
-- **Android app must stay in the foreground.** No foreground service yet;
-  locking the screen or swiping the app away stops playback.
 
 ## Tech stack
 

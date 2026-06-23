@@ -119,7 +119,8 @@ audio-reciver/
 ├── phone_receiver/          Flutter Android app
 │   ├── lib/main.dart              UI + MethodChannel client
 │   └── android/app/src/main/kotlin/.../
-│       ├── MainActivity.kt        MethodChannel host + keep-screen-on
+│       ├── MainActivity.kt        MethodChannel host, controls the service
+│       ├── AudioService.kt        mediaPlayback foreground service + wake locks
 │       └── AudioReceiver.kt       UDP recv → AudioTrack playback
 └── pc_sender/               Flutter Windows app
     ├── lib/main.dart              UI + MethodChannel client
