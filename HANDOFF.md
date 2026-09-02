@@ -1,77 +1,173 @@
-# Handoff: build + release PC sender v0.2.0 (close-to-tray background streaming)
+# Handoff: state of the repo and how to ship the next release
 
-**For:** the agent on the Windows machine.
-**From:** the Linux/WSL side, which wrote the code but cannot build Windows binaries.
-**Goal:** build `pc_sender` v0.2.0, smoke-test the new tray behavior, and produce `AudioSender-Setup-0.2.0.exe`.
+**Last updated:** 2026-09-02, after v0.2.0 shipped.
+**Read this first** if you are an agent or a person picking this project up cold.
 
-## What changed and why
+## Current state: v0.2.0 is DONE and shipped
 
-The Windows sender used to quit (and stop streaming) when you closed its window. v0.2.0 makes the close button minimize the app to the system tray and keep streaming in the background, like Discord/WhatsApp/Figma. The WASAPI capture already runs on its own native thread, so keeping the process alive is all that is needed.
+Nothing is outstanding. The previous handoff (build the Windows sender v0.2.0 and package
+its installer) was completed on the Windows machine, smoke-tested, and released.
 
-Implementation is pure Win32 in the Flutter runner (no new pub packages):
-
-- Intercept `WM_CLOSE` (X button / Alt+F4): hide the window with `SW_HIDE` instead of destroying it.
-- Add a tray icon via `Shell_NotifyIcon`, present the whole time the app runs.
-- Tray left-click / double-click restores the window; right-click shows a menu with **Open Audio Sender** and **Quit Audio Sender**.
-- "Quit" sets a `quitting_` flag and calls `DestroyWindow`, which runs the normal teardown (`AudioSender::Stop()` + `PostQuitMessage`) so the process exits cleanly. Tray icon removed in `OnDestroy`.
-- A one-shot balloon ("Still running and streaming in the background...") the first time it hides.
-
-## Files touched (verify your pull contains these)
-
-| File | Change |
+| Thing | State |
 |---|---|
-| `pc_sender/windows/runner/flutter_window.h` | Tray members + method decls; added `<windows.h>` / `<shellapi.h>` |
-| `pc_sender/windows/runner/flutter_window.cpp` | `WM_CLOSE` intercept, tray icon, context menu, quit path |
-| `pc_sender/windows/runner/CMakeLists.txt` | Links `shell32.lib` |
-| `pc_sender/lib/main.dart` | Footer note about tray behavior |
-| `pc_sender/pubspec.yaml` | Version bumped `0.1.0` -> `0.2.0` |
-| `README.md` | Documents the tray behavior |
+| `main` | `a1bbed4`, pushed, in sync with `origin/main` |
+| Tags on remote | `v0.1.0`, `v0.2.0` |
+| GitHub Release v0.2.0 | Published, marked Latest, author `sahil-tgs` |
+| v0.2.0 assets attached | `AudioSender-Setup-0.2.0.exe`, `phone_receiver-v0.2.0-release.apk` |
+| `pc_sender/pubspec.yaml` | `version: 0.2.0` |
+| `phone_receiver/pubspec.yaml` | `version: 0.2.0` |
 
-These changes are on branch `main`. Pull latest before building. (The Linux side cannot push; if `git pull` does not show the commit yet, the changes have not been pushed to the remote, so confirm with the human before building.)
+Release page: https://github.com/sahil-tgs/audio-reciver/releases/tag/v0.2.0
 
-## Prerequisites (see BUILDING.md for detail)
+v0.2.0 delivered background streaming on both sides: an Android foreground service that
+keeps audio playing when the app is backgrounded or the screen is locked, and a Windows
+close-to-tray that keeps the sender streaming after you close its window.
 
-- Windows 10 1809+ or Windows 11.
-- Visual Studio 2022 with the **Desktop development with C++** workload (MSVC v143 + Windows 10/11 SDK + CMake).
-- Flutter on PATH with Windows desktop enabled: `flutter config --enable-windows-desktop`.
-- `flutter doctor` should show Windows toolchain green.
+**Do not re-do any of that work.** If you were handed an old copy of this file describing
+an unbuilt v0.2.0, it is stale.
 
-## Build steps
+## Environment gotchas: READ BEFORE YOU COMMIT OR PUSH
 
-```powershell
-cd pc_sender
-flutter pub get
-flutter build windows --release
+These bit us once already and will bite again on a fresh clone.
+
+### 1. Git identity: the global account is the WRONG one
+
+The machine's global git config is a **work** account:
+
+```
+user.name  = sahil-m-TE
+user.email = sahil.m@turingedge.ai
 ```
 
-Output: `build\windows\x64\runner\Release\` containing `pc_sender.exe`, `flutter_windows.dll`, the `data\` folder, and any plugin DLLs (shared_preferences). The exe version stamps from pubspec via the `FLUTTER_VERSION` CMake defines, so it should read 0.2.0.
+This project must be committed as the personal account **`sahil-tgs` <sahiltgs@gmail.com>**.
+It worked previously only because the repo had a **local** config override. A local config
+lives in `.git/config` and **does not survive a fresh clone or a deleted directory**.
 
-If the build fails, the most likely new-code culprits:
-- Linker error on `Shell_NotifyIcon` / `Shell_NotifyIconW` -> confirm the `shell32.lib` line landed in `CMakeLists.txt`.
-- `IDI_APP_ICON` undeclared -> confirm `#include "resource.h"` is present in `flutter_window.cpp`.
-- `NOTIFYICONDATA` type errors -> the project builds UNICODE, so it should resolve to `NOTIFYICONDATAW`; do not force the `A` variant.
+So immediately after cloning, before any commit:
 
-## Smoke test (these are the behaviors the Linux side could NOT verify)
+```bash
+git config user.name  "sahil-tgs"
+git config user.email "sahiltgs@gmail.com"
+git config user.email          # verify it prints the gmail address, NOT @turingedge.ai
+```
 
-Run the Release exe (start streaming to a phone first so you can confirm audio continuity):
+Every existing commit from `81ee1c1` onward is authored by `sahil-tgs <sahiltgs@gmail.com>`.
+Keep it that way.
 
-1. Click the window's **X**. Window disappears, a tray icon appears, and the first-time balloon shows. The process stays alive (check Task Manager) and audio on the phone does NOT drop.
-2. **Left-click / double-click** the tray icon: window comes back to the foreground with stats still advancing.
-3. **Right-click** the tray icon: menu shows "Open Audio Sender" and "Quit Audio Sender". "Open" restores the window. Clicking elsewhere dismisses the menu cleanly.
-4. **Quit Audio Sender** from the tray menu: streaming stops, the tray icon disappears, and the process fully exits (no leftover `pc_sender.exe` in Task Manager).
-5. Hide/restore a few times while streaming and confirm no audio glitches and the tray icon never duplicates.
+### 2. The `gh` CLI defaults to the wrong account too
 
-## Packaging the installer
+`gh auth status` shows several logins; the **active** one is `sahil-m-TE`, which has no write
+access to `sahil-tgs/audio-reciver`. Read commands (`gh release list`) succeed, but any write
+fails with a confusing **`HTTP 404: Not Found`** rather than a permission error.
 
-The 0.1.0 installer was built with Inno Setup. The `.iss` script is not in the repo, so reuse the one on the Windows machine (bump `AppVersion`/`OutputBaseFilename` to `0.2.0`) or recreate it per BUILDING.md. Bundle the full contents of `build\windows\x64\runner\Release\`.
+Fix it one of two ways before creating a release:
 
-Target output name: `AudioSender-Setup-0.2.0.exe`.
+```bash
+gh auth switch -u sahil-tgs           # preferred, persistent
+# or, per command, without changing the default account:
+GH_TOKEN='<personal-access-token>' gh release create ...
+```
 
-`releases/` is gitignored on purpose ("ship via GitHub Releases, never in git history"), so do not commit the exe. Stage it locally in `releases/` and attach it to the v0.2.0 GitHub Release.
+Ask the human for the PAT. Do not hardcode one into this repo or any file in it.
 
-## Report back
+### 3. Nothing secret lives in this repo
 
-- Build succeeded? Exe version string?
-- Result of each of the 5 smoke-test steps (especially #1 audio continuity and #4 clean exit).
-- Path/name of the produced installer.
-- Any compiler/linker warnings or behavior that differs from the above.
+Audited on 2026-09-02: no `.env`, no keystore (`.jks` / `.keystore`), no `key.properties`,
+no certs, no tokens in tracked source. If you are wondering what to back up before wiping a
+working copy: **nothing**. All code is pushed and all binaries are on GitHub Releases.
+
+## Known debt to address in a future release
+
+### Android release APK is signed with the DEBUG key
+
+`phone_receiver/android/app/build.gradle` still has:
+
+```
+release {
+    // TODO: Add your own signing config for the release build.
+    signingConfig = signingConfigs.debug
+}
+```
+
+Consequences, and why this is not a trivial later fix:
+
+- The shipped v0.1.0 and v0.2.0 APKs are debug-signed. The debug keystore lives at
+  `~/.android/debug.keystore` on whichever machine built them, is not in the repo, and is
+  regenerated per machine. **Building on a different machine yields a different signature.**
+- Switching to a proper release keystore changes the signature, so existing users must
+  **uninstall before installing** the new APK. Android will refuse the update otherwise.
+- Whenever this is done: create the keystore, put its passwords in
+  `android/key.properties`, and confirm that file is gitignored. Never commit it. Back the
+  keystore up off-machine, because losing it means the same forced-uninstall break again.
+
+Flag the uninstall requirement in the release notes on whichever version makes the switch.
+
+### The Inno Setup script is not in this repo
+
+The Windows installer is built with Inno Setup from a `.iss` script that **only exists on the
+Windows machine**. It is not tracked here and cannot be recovered from this repo. Either
+commit it on the next Windows build, or recreate it from the recipe in
+[BUILDING.md](BUILDING.md) ("Packaging the Windows installer").
+
+## The two-machine split
+
+Development is spread across two machines and neither can do the other's job:
+
+- **Linux / WSL**: writes all Dart and C++ code, builds and signs the Android APK, drives git
+  and the GitHub Releases. **Cannot build Windows binaries.**
+- **Windows**: the only place `pc_sender` can be compiled and the installer packaged. Needs
+  Visual Studio 2022 with the Desktop development with C++ workload, plus Flutter with
+  `flutter config --enable-windows-desktop`.
+
+So any change touching `pc_sender/windows/` has to be committed and pushed from Linux, then
+pulled and built on Windows. Write a fresh handoff section here when you do that, listing the
+files touched and the smoke tests the Linux side could not run.
+
+## Shipping the next release (the workflow that worked for v0.2.0)
+
+1. **Bump versions** in `pc_sender/pubspec.yaml` and `phone_receiver/pubspec.yaml`. Keep them
+   in lockstep; the Windows exe stamps its version from pubspec via the `FLUTTER_VERSION`
+   CMake defines.
+2. **Build the Android receiver** (Linux):
+   `cd phone_receiver && flutter build apk --release`
+3. **Build the Windows sender** (Windows machine):
+   `cd pc_sender && flutter pub get && flutter build windows --release`
+   Output lands in `build\windows\x64\runner\Release\`. Package it with Inno Setup.
+4. **Stage the binaries** in `releases/`, named `AudioSender-Setup-<ver>.exe` and
+   `phone_receiver-v<ver>-release.apk`. `releases/` is **gitignored on purpose**: ship via
+   GitHub Releases, never in git history. Do not commit binaries.
+5. **Smoke-test on real hardware** before tagging. Both background paths (Android
+   foreground service, Windows tray) can only be verified by actually leaving the app and
+   confirming audio does not drop.
+6. **Commit and push** the source changes. Confirm the identity from gotcha #1 first.
+7. **Tag annotated, then push the tag:**
+   ```bash
+   git tag -a v<ver> <commit> -m "v<ver>: <summary>"
+   git push origin refs/tags/v<ver>
+   ```
+   Annotated, not lightweight, so the tag carries the correct author.
+8. **Create the release with assets attached:**
+   ```bash
+   gh release create v<ver> \
+     releases/AudioSender-Setup-<ver>.exe \
+     releases/phone_receiver-v<ver>-release.apk \
+     --title "v<ver> - <summary>" --notes "..."
+   ```
+   Mind gotcha #2 or this 404s.
+9. **Verify** the assets uploaded and are not truncated:
+   ```bash
+   gh release view v<ver> --json author,assets \
+     -q '.author.login, (.assets[] | "\(.name) \(.size) \(.state)")'
+   ```
+   Sizes must match the local files byte for byte and `state` must be `uploaded`.
+
+## Housekeeping notes
+
+- Use `-` or a colon in release titles, not the em dash character. The v0.1.0 release title
+  has one and it is inconsistent with everything since.
+- `git status --porcelain --ignored=matching -uall` is the quick way to confirm the only
+  untracked things are regenerable build output (`.dart_tool/`, `build/`, `.gradle/`,
+  `.idea/`, generated plugin registrants, the gradle wrapper) plus `releases/`.
+- Reference docs: [BUILDING.md](BUILDING.md) for toolchains and build recipes,
+  [PROTOCOL.md](PROTOCOL.md) for the wire format, [README.md](README.md) for user-facing
+  install and usage.
